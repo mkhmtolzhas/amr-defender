@@ -42,3 +42,18 @@ handler/  →  usecase/  →  services/ + gateways/  →  entities/
 - **Фабрики держат состояние.** `get_defend_usecase()` кэширован вместе с трекером и текущим режимом; новый прогон (replay, тест) начинается с `reset_factories()` или `set_config_path()`, иначе второй прогон стартует с хвоста первого.
 - **Мяч внутри дуги.** Радиус дуги не уменьшается, а цель получает `keep_clear_of`: иначе дуга наезжает на мяч и робот закатывает его в свои ворота.
 - **Мёртвая зона ШИМ.** `slew_per_tick` ограничивает нормированные скорости колёс до перевода в ШИМ, иначе при разгоне появляются значения внутри мёртвой зоны.
+
+## Прошивка ESP32 (`firmware/`, фича 002)
+
+PlatformIO-проект на C++17. `lib/wheel_core` — чистое ядро без Arduino; оно сводит колёса в каналы, проверяет свежесть, разбирает UDP и выбирает состояние светодиода. `src/` — адаптеры: LEDC, задача моторов, micro-ROS, UDP, JSON-лог. `include/config.h` читает только `main.cpp`. Подробности — `firmware/README.md`.
+
+```bash
+cd firmware
+pio test -e native                  # тесты ядра на хосте
+pio run -e esp32dev -t upload       # нужен include/secrets.h (копия secrets.example.h)
+```
+
+- **espressif32 8.0.0 ломает micro_ros_platformio.** Платформа закреплена на `espressif32@6.5.0` (Arduino core 2.0.14), поэтому LEDC — API 2.x (`ledcSetup`/`ledcAttachPin`).
+- **`~/.platformio/penv`.** PlatformIO стоит через `uv tool`, а сборка micro-ROS активирует `penv`. Нужен симлинк `~/.platformio/penv` → `~/.local/share/uv/tools/platformio`.
+- **Один драйвер, пары перёд/зад.** Таблица каналов со знаками: A ← `−fl,+fr`, B ← `+rl,−rr`. Робот едет вбок и крутится, а `forward` гасится в ноль. Второй драйвер — правка только таблицы в `config.h`.
+- **Выходы пишет только задача моторов.** Транспорты кладут значения в `shared_state` и будят её. Watchdog (250 мс) живёт в той же задаче и от сети не зависит.

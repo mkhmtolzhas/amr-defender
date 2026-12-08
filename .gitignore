@@ -12,3 +12,5 @@ bags/
 *.swp
 .idea/
 .vscode/
+firmware/.pio/
+firmware/include/secrets.h

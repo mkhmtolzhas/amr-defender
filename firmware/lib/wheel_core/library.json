@@ -1,0 +1,7 @@
+{
+  "name": "wheel_core",
+  "version": "0.1.0",
+  "description": "Platform-free core of the Defender wheel firmware: channel mixing, freshness, UDP packet parsing, LED state",
+  "platforms": "*",
+  "frameworks": "*"
+}
