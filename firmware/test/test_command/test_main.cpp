@@ -51,6 +51,13 @@ void test_fresh_across_millis_rollover() {
     TEST_ASSERT_FALSE(fresh(w, 0x00000100u));
 }
 
+void test_command_newer_than_reader_clock_is_fresh() {
+    CommandState s;
+    set(s, Wheel::FL, 100, Source::ROS, 5003);
+    TEST_ASSERT_TRUE(fresh(slot(s, Wheel::FL), 5000));
+    TEST_ASSERT_FALSE(expired(slot(s, Wheel::FL), 5000));
+}
+
 void test_drop_only_touches_its_source() {
     CommandState s;
     set(s, Wheel::FL, 10, Source::ROS, 0);
@@ -128,6 +135,7 @@ int main() {
     RUN_TEST(test_fresh_boundary);
     RUN_TEST(test_never_set_is_neither_fresh_nor_expired);
     RUN_TEST(test_fresh_across_millis_rollover);
+    RUN_TEST(test_command_newer_than_reader_clock_is_fresh);
     RUN_TEST(test_drop_only_touches_its_source);
     RUN_TEST(test_last_value_wins_across_transports);
     RUN_TEST(test_partial_staleness_halves_then_stops);

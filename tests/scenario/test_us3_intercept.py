@@ -9,6 +9,9 @@ from defender.entities.decision import Mode
 from defender.entities.geometry import v2
 
 FRONT = math.radians(30)
+# The tank reaches the crossing point nose-on and turns back while the ball arrives: every shot
+# is blocked, but 6-10 of 20 hit its side (research R18).
+FRONT_SHOTS = {"holonomic": 18, "strafe": 18, "tank": 8}
 
 
 def shot(
@@ -24,15 +27,17 @@ def shot(
 @pytest.mark.parametrize("noise", [0.0, 0.005])
 def test_twenty_straight_shots_reach_the_front(noise: float) -> None:
     rng = random.Random(7)
-    good = 0
+    blocked = front = 0
     for i in range(20):
         start = field_point(rng.uniform(0.55, 0.9), rng.uniform(-0.3, 0.3))
         aim, speed = rng.uniform(-0.9, 0.9), rng.uniform(0.3, 1.0)
         sim = shot(start, aim=aim, speed=speed, seed=i, noise=noise)
         contacts = sim.result.contacts
-        if contacts and not sim.result.goals and abs(contacts[0].bearing) <= FRONT:
-            good += 1
-    assert good >= 18
+        if contacts and not sim.result.goals:
+            blocked += 1
+            front += abs(contacts[0].bearing) <= FRONT
+    assert blocked >= 18
+    assert front >= FRONT_SHOTS[get_config().motion.drive]
 
 
 def test_fast_shot_enters_intercept() -> None:

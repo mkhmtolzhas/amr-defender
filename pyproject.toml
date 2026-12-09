@@ -22,7 +22,10 @@ packages = ["src/defender"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["tests"]
-markers = ["ros: needs ROS 2 Jazzy (rclpy, rosbag2_py) — run inside the ros2-jazzy distrobox"]
+markers = [
+    "ros: needs ROS 2 Jazzy (rclpy, rosbag2_py) — run inside the ros2-jazzy distrobox",
+    "needs_forward: scenario needs forward motion; skipped for motion.drive=strafe",
+]
 
 [tool.ruff]
 line-length = 100

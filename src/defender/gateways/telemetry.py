@@ -141,6 +141,7 @@ def get_telemetry(node: Any) -> TelemetrySink:
                 node=node,
                 publish_state=c.telemetry.publish_state,
                 publish_target=c.telemetry.publish_target,
+                prefix=c.ros.telemetry_prefix,
             )
         )
     return MultiTelemetry(sinks)

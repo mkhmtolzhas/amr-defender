@@ -12,6 +12,16 @@ BridgeLevels channel_output(int16_t v) {
     return {static_cast<uint8_t>(PWM_MAX), static_cast<uint8_t>(PWM_MAX)};
 }
 
+EnabledLevels enabled_output(int16_t v) {
+    if (v > 0) {
+        return {true, false, static_cast<uint8_t>(v)};
+    }
+    if (v < 0) {
+        return {false, true, static_cast<uint8_t>(-v)};
+    }
+    return {true, true, static_cast<uint8_t>(PWM_MAX)};
+}
+
 void mix(const ChannelSpec* channels, size_t n, const WheelSlot (&slots)[WHEEL_COUNT], uint32_t now,
          int16_t* out) {
     for (size_t c = 0; c < n; ++c) {

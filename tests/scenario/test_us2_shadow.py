@@ -12,11 +12,21 @@ def heading_error(pose: Pose, ball) -> float:
     return abs(wrap_angle((ball - pose.position).angle() - pose.theta))
 
 
+# The strafe chassis turns side-on to the shadow point and back (research R17): ≈1.6 s here;
+# the tank turns nose-on to it and back: ≈2.8 s (research R18).
+REACH_SHADOW_S = {"holonomic": 1.5, "strafe": 2.0, "tank": 3.0}
+# The tank follows the arc along its tangent, side towards the ball: its heading is not checked
+# while the ball rolls (≈90° off, research R18).
+SLIDE_HEADING = {"holonomic": math.radians(15), "strafe": math.radians(15), "tank": None}
+# Homing from the shadow point: ≈1.7 s on strafe, ≈3.1 s on the tank.
+HOME_S = {"holonomic": 3.0, "strafe": 3.0, "tank": 3.5}
+
+
 def test_still_ball_reaches_shadow_facing_ball_within_1_5_s() -> None:
     c = get_config()
     ball = field_point(0.7, 0.2)
     sim = Sim(robot=Pose(position=field_point(0.2, -0.1), theta=0.0), ball=ball)
-    sim.run(1.5)
+    sim.run(REACH_SHADOW_S[c.motion.drive])
     arcs = get_arc_model()
     shadow = arcs.shadow(sim.usecase.arc, ball)
     assert (sim.robot.position - shadow).norm() < 0.03
@@ -38,7 +48,8 @@ def test_ball_moving_sideways_robot_slides_along_arc_facing_ball() -> None:
         assert (
             arcs.distance_from(sim.usecase.arc, pose.position) < c.modes.recover.off_arc_exit + 0.02
         )
-        assert heading_error(pose, ball) < math.radians(15)
+        limit = SLIDE_HEADING[c.motion.drive]
+        assert limit is None or heading_error(pose, ball) < limit
 
 
 def test_lost_ball_goes_home_facing_the_field() -> None:
@@ -48,7 +59,7 @@ def test_lost_ball_goes_home_facing_the_field() -> None:
         ball=field_point(0.7, 0.3),
         ball_visible=lambda t: t < 0.5,
     )
-    sim.run(3.0)
+    sim.run(HOME_S[c.motion.drive])
     arcs = get_arc_model()
     assert sim.result.decisions[-1].mode is Mode.HOME
     assert (sim.robot.position - arcs.point_at(sim.usecase.arc, 0.0)).norm() < 0.02

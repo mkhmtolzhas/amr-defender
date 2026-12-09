@@ -17,6 +17,18 @@ struct BridgeLevels {
  */
 BridgeLevels channel_output(int16_t v);
 
+struct EnabledLevels {
+    bool a;
+    bool b;
+    uint8_t en;
+};
+
+/**
+ * Levels for a bridge with an enable pin (L298N): IN_a high and IN_b low drive forward, the other
+ * way round backward, with the duty on EN; 0 brakes like `channel_output`: both IN high, EN full.
+ */
+EnabledLevels enabled_output(int16_t v);
+
 /**
  * Channel command = mean of sign * value over the wheels wired to it, truncated toward zero; a
  * wheel without a fresh value counts as 0. With the two motors of a pair wired in opposite
@@ -87,14 +99,18 @@ constexpr bool term_counts_valid(const ChannelTable<N>& table) {
 
 template <size_t N>
 constexpr bool pins_unique(const ChannelTable<N>& table, uint8_t led_pin) {
-    uint8_t pins[2 * N + 1] = {};
+    uint8_t pins[3 * N + 1] = {};
+    size_t count = 0;
     for (size_t c = 0; c < N; ++c) {
-        pins[2 * c] = table.channels[c].pin_a;
-        pins[2 * c + 1] = table.channels[c].pin_b;
+        pins[count++] = table.channels[c].pin_a;
+        pins[count++] = table.channels[c].pin_b;
+        if (table.channels[c].pin_en != NO_PIN) {
+            pins[count++] = table.channels[c].pin_en;
+        }
     }
-    pins[2 * N] = led_pin;
-    for (size_t i = 0; i < 2 * N + 1; ++i) {
-        for (size_t j = i + 1; j < 2 * N + 1; ++j) {
+    pins[count++] = led_pin;
+    for (size_t i = 0; i < count; ++i) {
+        for (size_t j = i + 1; j < count; ++j) {
             if (pins[i] == pins[j]) {
                 return false;
             }
@@ -103,10 +119,21 @@ constexpr bool pins_unique(const ChannelTable<N>& table, uint8_t led_pin) {
     return true;
 }
 
+/** Every channel drives the same way: all with an enable pin or all without one. */
+template <size_t N>
+constexpr bool enable_pins_consistent(const ChannelTable<N>& table) {
+    for (size_t c = 1; c < N; ++c) {
+        if ((table.channels[c].pin_en == NO_PIN) != (table.channels[0].pin_en == NO_PIN)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 template <size_t N>
 constexpr bool table_valid(const ChannelTable<N>& table, uint8_t led_pin) {
     return N >= 1 && N <= MAX_CHANNELS && term_counts_valid(table) && signs_valid(table) &&
-           each_wheel_once(table) && pins_unique(table, led_pin);
+           each_wheel_once(table) && pins_unique(table, led_pin) && enable_pins_consistent(table);
 }
 
 }

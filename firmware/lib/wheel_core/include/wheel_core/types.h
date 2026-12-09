@@ -9,6 +9,7 @@ constexpr uint32_t FRESH_MS = 250;
 constexpr int16_t PWM_MAX = 255;
 constexpr size_t WHEEL_COUNT = 4;
 constexpr size_t MAX_CHANNELS = 4;
+constexpr uint8_t NO_PIN = 0xFF;
 
 /** Order matches the datagram `D <seq> <fl> <fr> <rl> <rr>` and the `cmd_pwm_{fl,fr,rl,rr}` topics. */
 enum class Wheel : uint8_t { FL, FR, RL, RR };
@@ -36,12 +37,16 @@ struct ChannelTerm {
     int8_t sign;
 };
 
-/** One H-bridge channel of a driver without enable pins: PWM goes straight to its two IN pins. */
+/**
+ * One H-bridge channel. Without `pin_en` (a driver without enable pins) PWM goes straight to the
+ * two IN pins. With it (L298N: ENA/ENB) PWM goes to EN and `pin_a`/`pin_b` only set direction.
+ */
 struct ChannelSpec {
     uint8_t pin_a;
     uint8_t pin_b;
     ChannelTerm terms[2];
     uint8_t n_terms;
+    uint8_t pin_en = NO_PIN;
 };
 
 template <size_t N>

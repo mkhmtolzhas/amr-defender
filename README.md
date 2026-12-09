@@ -1,8 +1,12 @@
-# defender — вратарь «башня на дуге»
+# defender — вратарь «башня на дуге», второй робот
+
+Копия `amr-final` под второе шасси: ESP32 + L298N, mecanum, пары колёс перёд/зад (`motion.drive: strafe`). В сети ROS робот работает под своими именами (`ros:` в `config/defender.yaml`). Подробности — `CLAUDE.md`.
 
 Логика робота-вратаря для робофутбола: ноутбук (fog-узел) читает позы мяча, своего робота и hitter-а соперника из ROS 2 Jazzy, 30 раз в секунду выбирает режим защиты и шлёт 4 значения ШИМ на mecanum-шасси (ESP32).
 
 Спецификация, план и контракты — `specs/001-defender-goalkeeper/`.
+
+Смена Wi-Fi и перепрошивка ESP32: [docs/wifi-and-flashing.md](docs/wifi-and-flashing.md).
 
 ## Окружение
 
@@ -11,7 +15,7 @@
 ```bash
 distrobox enter ros2-jazzy
 source /opt/ros/jazzy/setup.bash
-cd ~/VS/Kbtu/4course/amr-final
+cd ~/VS/Kbtu/4course/amr-second
 uv venv --python /usr/bin/python3 --system-site-packages   # один раз
 uv sync
 ```

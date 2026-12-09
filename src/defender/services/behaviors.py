@@ -17,6 +17,8 @@ from defender.services.field_model import FieldModel, field_geometry, get_field_
 from defender.services.geometry import bearing
 from defender.services.predictor import Predictor, get_predictor
 
+RETURN_INSET = 0.01
+
 
 class Behaviors(ABC):
     @abstractmethod
@@ -53,6 +55,7 @@ class DefenseBehaviors(Behaviors):
         predictor: Predictor,
         clear_standoff: float,
         push_distance: float,
+        return_inset: float,
     ) -> None:
         self._field = field
         self._zone = field_model
@@ -60,6 +63,7 @@ class DefenseBehaviors(Behaviors):
         self._predictor = predictor
         self._standoff = clear_standoff
         self._push_distance = push_distance
+        self._return_inset = return_inset
 
     def target_for(self, snapshot: WorldSnapshot, state: ModeState, arc: Arc) -> Target | None:
         target = self._target(snapshot, state, arc)
@@ -84,7 +88,7 @@ class DefenseBehaviors(Behaviors):
         match state.mode:
             case Mode.RETURN_INSIDE:
                 return Target(
-                    position=self._zone.clamp_point(robot.position, inset=0.01),
+                    position=self._zone.clamp_point(robot.position, inset=self._return_inset),
                     heading=face,
                     source=Mode.RETURN_INSIDE,
                 )
@@ -187,4 +191,14 @@ def get_behaviors() -> Behaviors:
         predictor=get_predictor(),
         clear_standoff=clear_standoff(c.robot.radius, c.modes.shadow.ball_clearance),
         push_distance=c.modes.clear.push_distance,
+        return_inset=return_inset(c.motion.drive, c.motion.transit_exit),
     )
+
+
+def return_inset(drive: str, transit_exit: float) -> float:
+    """How deep inside the zone RETURN_INSIDE aims.
+
+    The strafe and tank chassis stop up to `transit_exit` short of a goal they reach in transit,
+    so the goal sits deeper than that; otherwise the robot would face the ball just outside.
+    """
+    return RETURN_INSET + (0.0 if drive == "holonomic" else transit_exit)

@@ -11,6 +11,8 @@ from defender.services.motion import get_motion_controller
 
 DT = 1 / 30
 
+pytestmark = pytest.mark.usefixtures("holonomic")
+
 
 def robot_at(x: float, y: float, theta: float, omega: float = 0.0) -> TrackedObject:
     return TrackedObject(

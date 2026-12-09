@@ -16,7 +16,7 @@ from rosidl_runtime_py.utilities import get_message
 
 from defender.core.config import reset_factories
 from defender.gateways.telemetry import TelemetrySink, open_file_telemetry
-from defender.handler.ros_node import VISION_TOPICS
+from defender.handler.ros_node import vision_topics
 from defender.usecase.defend import DefendUseCase, get_defend_usecase
 
 log = logging.getLogger(__name__)
@@ -50,13 +50,16 @@ def _tick(usecase: DefendUseCase, sink: TelemetrySink, now: float, summary: Repl
         summary.outside_ticks += 1
 
 
-def replay(*, bag: Path, out: Path, rate_hz: float) -> ReplaySummary:
+def replay(
+    *, bag: Path, out: Path, rate_hz: float, robot_pose_topic: str = "/vision/defender/pose"
+) -> ReplaySummary:
+    topics_by_name = vision_topics(robot_pose_topic)
     reset_factories()
     usecase = get_defend_usecase()
     sink = open_file_telemetry(out)
     reader = _open(bag)
     types = {t.name: t.type for t in reader.get_all_topics_and_types()}
-    topics = [name for name in VISION_TOPICS if name in types]
+    topics = [name for name in topics_by_name if name in types]
     reader.set_filter(rosbag2_py.StorageFilter(topics=topics))
     summary = ReplaySummary()
     dt = 1.0 / rate_hz
@@ -72,7 +75,7 @@ def replay(*, bag: Path, out: Path, rate_hz: float) -> ReplaySummary:
                 _tick(usecase, sink, tick_index * dt, summary)
                 tick_index += 1
             msg = deserialize_message(data, get_message(types[topic]))
-            usecase.observe(VISION_TOPICS[topic], msg.x, msg.y, msg.theta, now)
+            usecase.observe(topics_by_name[topic], msg.x, msg.y, msg.theta, now)
             summary.messages += 1
     finally:
         sink.close()

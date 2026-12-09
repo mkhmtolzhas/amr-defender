@@ -12,12 +12,24 @@ int16_t clamp_pwm(int32_t raw) {
     return static_cast<int16_t>(raw);
 }
 
+namespace {
+
+/**
+ * Signed so that a command stamped after the reader took its clock (another task wrote it in
+ * between) has a negative age and counts as just received, not as 49 days old.
+ */
+int32_t age_ms(const WheelSlot& slot, uint32_t now) {
+    return static_cast<int32_t>(now - slot.received_ms);
+}
+
+}
+
 bool fresh(const WheelSlot& slot, uint32_t now) {
-    return slot.source != Source::NONE && now - slot.received_ms <= FRESH_MS;
+    return slot.source != Source::NONE && age_ms(slot, now) <= static_cast<int32_t>(FRESH_MS);
 }
 
 bool expired(const WheelSlot& slot, uint32_t now) {
-    return slot.source != Source::NONE && now - slot.received_ms > FRESH_MS;
+    return slot.source != Source::NONE && age_ms(slot, now) > static_cast<int32_t>(FRESH_MS);
 }
 
 bool any_fresh(const WheelSlot (&slots)[WHEEL_COUNT], uint32_t now) {

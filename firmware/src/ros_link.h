@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-void ros_link_init(const char* topic_prefix);
+void ros_link_init(const char* topic_prefix, const char* node_name);
 
 /**
  * One step of the agent state machine: ping while waiting, create the node and four best-effort

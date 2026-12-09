@@ -1,32 +1,41 @@
 field:
   length: 1.60              # measure: от линии ворот до линии ворот
   width: 1.00               # measure
-  own_goal_side: -1         # -1 = наши ворота на −X, +1 = на +X; проверить по quickstart шаг 2
+  own_goal_side: +1         # -1 = наши ворота на −X, +1 = на +X; проверить по quickstart шаг 2
   goal_width: 0.30          # measure: между внутренними сторонами штанг
   wall_margin: 0.03
+  wall_restitution: 0.1      # measure: теннисный мяч от пенной стенки почти не отскакивает
   post_margin: 0.04         # запас створа: перехват и рабочая часть дуги
   defense_zone_depth: 0.40  # «наша зона» от линии ворот
   invalid_margin: 0.20      # кадр дальше этого за полем считается недействительным
 
+# Второй робот: 4WD-шасси, один L298N, mecanum, пары перёд/зад (firmware/include/config.h).
+# Всё с пометкой calibrate/measure — значения первого робота не годятся, мерить на этом.
 robot:
-  body_offset: 0.05         # measure: от центра синего круга до центра корпуса вдоль θ
-  heading_offset: 0.0       # π, если перед окажется синим
-  radius: 0.10              # measure: габарит корпуса (описанная окружность)
-  half_wheelbase: 0.06      # measure: lx
-  half_track: 0.07          # measure: ly
+  body_offset: 0.06         # поле 2026-12-09: маркер на ~6 см позади центра поворота
+  heading_offset: 0.0       # поле 2026-12-09: «влево вбок» = влево от курса маркера
+  radius: 0.14              # measure: габарит корпуса (описанная окружность), шасси больше первого
+  half_wheelbase: 0.07      # measure: lx
+  half_track: 0.075         # measure: ly
 
 arc:
-  r_min: 0.14
+  r_min: 0.26               # drive=strafe: r_min == r_max
   r_max: 0.26
   d_near: 0.30              # мяч ближе → r_min
   d_far: 0.90               # мяч дальше → r_max
   radius_smoothing: 0.15    # EMA, 0..1
 
 tracking:
+  filter: kalman            # predict + коррекция по кадру (research R20); regression — окно + EMA (R6)
+  kalman: {accel: 1.0, turn_accel: 20.0, position: 0.005, heading: 0.05, stamp_jitter_s: 0.03, maneuver_speed: 1.0}
   window_s: 0.15
   ema_alpha: 0.4
   max_plausible_speed: 4.0
   max_extrapolation_s: 0.10
+  vision_delay_s: 0.10      # поле 2026-12-09, 30 к/с, сеть Bisen: команда → 1 см в зрении 0,20 с минус разгон 0,075
+  actuation_delay_s: 0.04   # поле 2026-12-09: пинг до платы ~50 мс туда-обратно
+  vision_weight: 0.5        # с компенсацией: кадр робота сдвигает позу, предсказанную по командам, на половину расхождения
+  coast_s: 0.3              # с компенсацией: без кадра робот ещё столько едет по своим командам после robot_pose_s
 
 timeouts:
   robot_pose_s: 0.5         # tune по реальным разрывам (наблюдалось до 0.47)
@@ -53,7 +62,7 @@ modes:
     possession_enter: 0.12
     possession_exit: 0.18
   clear:
-    enabled: true
+    enabled: false          # drive=strafe не умеет толкать вперёд
     v_max: 0.10
     hitter_min: 0.50
     hitter_abort: 0.35
@@ -63,20 +72,26 @@ modes:
     push_distance: 0.15
 
 motion:
+  drive: strafe             # один L298N, пары перёд/зад: вбок и поворот; борта → tank; второй драйвер → holonomic
+  strafe_cone: 0.35         # ≈20°: цель в этом конусе от оси хода (tank — вперёд, strafe — вбок) — едем, не поворачиваясь
+  transit_enter: 0.08       # дальше от цели и не по оси хода → повернуться к ней осью хода
+  transit_exit: 0.02        # ближе → снова курс цели (на мяч)
   v_max_forward: 0.45       # tune
   v_max_lateral: 0.30       # tune: меканум вбок медленнее
   a_max: 1.5
-  omega_max: 4.0
+  omega_max: 3.0
   kp_pos: 3.0
-  kp_heading: 4.0
+  kp_heading: 2.5           # поле 2026-12-08: зрение запаздывает на 0,2–0,45 с, при 4.0 курс раскачивается
   kd_heading: 0.2
 
 wheels:
   pwm_max: 255
-  deadzone: 90              # tune: минимальный ШИМ, при котором колесо трогается
+  deadzone: 75              # поле 2026-12-09: с места вбок трогается на ~110, на ходу тянет от ~40
+  v_full: 0.42              # поле 2026-12-09: вбок 0,21 м/с на ШИМ 150, 0,42 на 255
+  turn_k: 0.115             # поле 2026-12-09: ω на полном ШИМ ≈ 3,7 рад/с → v_full / 3,7
   epsilon: 0.02             # |w| ниже → 0
   slew_per_tick: 0.25       # макс. изменение нормированной скорости колеса за такт, 0..1
-  fl: {invert: false, trim: 1.0}
+  fl: {invert: false, trim: 1.0}   # calibrate: chassis-test, робот должен ехать влево на «left»
   fr: {invert: false, trim: 1.0}
   rl: {invert: false, trim: 1.0}
   rr: {invert: false, trim: 1.0}
@@ -85,10 +100,15 @@ loop:
   rate_hz: 30
 
 output:
-  transport: ros            # ros | udp
-  topic_prefix: /defender/cmd_pwm_
+  transport: udp            # ros | udp
+  topic_prefix: /defender2/cmd_pwm_
   stop_repeats: 3
-  udp: {host: 192.168.43.50, port: 4210}
+  udp: {host: 172.20.10.7, port: 4210}     # 2026-12-09: сеть Bisen; после смены сети — смотреть wifi_up
+
+ros:                        # два робота в одной сети ROS: имена не должны совпадать
+  node_name: defender2
+  robot_pose_topic: /vision/defender/pose    # 2026-12-09: второй робот выходит с маркером defender
+  telemetry_prefix: /defender2
 
 telemetry:
   publish_state: true

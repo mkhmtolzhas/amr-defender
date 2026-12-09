@@ -22,19 +22,24 @@ from defender.usecase.defend import DefendUseCase, get_defend_usecase
 
 log = logging.getLogger(__name__)
 
-VISION_TOPICS = {
-    "/vision/ball/pose": ObjectKind.BALL,
-    "/vision/defender/pose": ObjectKind.ROBOT,
-    "/vision/hitter/pose": ObjectKind.HITTER,
-}
+
+def vision_topics(robot_pose_topic: str) -> dict[str, ObjectKind]:
+    """Vision topics by object; the robot's own pose topic is `ros.robot_pose_topic`."""
+    return {
+        "/vision/ball/pose": ObjectKind.BALL,
+        robot_pose_topic: ObjectKind.ROBOT,
+        "/vision/hitter/pose": ObjectKind.HITTER,
+    }
 
 
 def node_clock(node: Any) -> Callable[[], float]:
     return lambda: node.get_clock().now().nanoseconds * 1e-9
 
 
-def subscribe_vision(node: Any, usecase: DefendUseCase, clock: Callable[[], float]) -> None:
-    for topic, kind in VISION_TOPICS.items():
+def subscribe_vision(
+    node: Any, usecase: DefendUseCase, clock: Callable[[], float], robot_pose_topic: str
+) -> None:
+    for topic, kind in vision_topics(robot_pose_topic).items():
 
         def on_pose(msg: Pose2D, kind: ObjectKind = kind) -> None:
             usecase.observe(kind, msg.x, msg.y, msg.theta, clock())
@@ -42,9 +47,16 @@ def subscribe_vision(node: Any, usecase: DefendUseCase, clock: Callable[[], floa
         node.create_subscription(Pose2D, topic, on_pose, qos_profile_sensor_data)
 
 
-def run(*, rate_hz: float, stop_repeats: int, dry_run: bool) -> int:
+def run(
+    *,
+    rate_hz: float,
+    stop_repeats: int,
+    dry_run: bool,
+    node_name: str = "defender",
+    robot_pose_topic: str = "/vision/defender/pose",
+) -> int:
     rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
-    node = rclpy.create_node("defender")
+    node = rclpy.create_node(node_name)
     sink: CommandSink | None = None
     telemetry: TelemetrySink | None = None
     usecase = get_defend_usecase()
@@ -56,7 +68,7 @@ def run(*, rate_hz: float, stop_repeats: int, dry_run: bool) -> int:
             loop = ControlLoop(
                 usecase=usecase, sink=sink, telemetry=telemetry, clock=clock, rate_hz=rate_hz
             )
-            subscribe_vision(node, usecase, clock)
+            subscribe_vision(node, usecase, clock, robot_pose_topic)
             node.create_timer(1.0 / rate_hz, loop.tick)
             executor = SingleThreadedExecutor()
             executor.add_node(node)

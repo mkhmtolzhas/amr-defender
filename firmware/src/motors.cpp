@@ -26,10 +26,22 @@ uint8_t ledc_b(size_t c) {
     return static_cast<uint8_t>(2 * c + 1);
 }
 
+bool has_enable(size_t c) {
+    return g_channels[c].pin_en != NO_PIN;
+}
+
 void write_bridge(size_t c, int16_t v) {
-    const BridgeLevels levels = channel_output(v);
-    ledcWrite(ledc_a(c), levels.a);
-    ledcWrite(ledc_b(c), levels.b);
+    if (has_enable(c)) {
+        const EnabledLevels levels = enabled_output(v);
+        ledcWrite(ledc_a(c), 0);  // EN low while the direction changes: no shoot-through
+        digitalWrite(g_channels[c].pin_a, levels.a ? HIGH : LOW);
+        digitalWrite(g_channels[c].pin_b, levels.b ? HIGH : LOW);
+        ledcWrite(ledc_a(c), levels.en);
+    } else {
+        const BridgeLevels levels = channel_output(v);
+        ledcWrite(ledc_a(c), levels.a);
+        ledcWrite(ledc_b(c), levels.b);
+    }
     g_written[c] = v;
 }
 
@@ -88,6 +100,10 @@ void motors_init_pins(const ChannelSpec* channels, size_t n) {
         digitalWrite(channels[c].pin_a, LOW);
         pinMode(channels[c].pin_b, OUTPUT);
         digitalWrite(channels[c].pin_b, LOW);
+        if (channels[c].pin_en != NO_PIN) {
+            pinMode(channels[c].pin_en, OUTPUT);
+            digitalWrite(channels[c].pin_en, LOW);
+        }
     }
 #ifdef LATENCY_PROBE_PIN
     pinMode(LATENCY_PROBE_PIN, OUTPUT);
@@ -98,9 +114,13 @@ void motors_init_pins(const ChannelSpec* channels, size_t n) {
 void motors_init_pwm(uint32_t pwm_hz, uint8_t pwm_bits) {
     for (size_t c = 0; c < g_n; ++c) {
         ledcSetup(ledc_a(c), pwm_hz, pwm_bits);
-        ledcSetup(ledc_b(c), pwm_hz, pwm_bits);
-        ledcAttachPin(g_channels[c].pin_a, ledc_a(c));
-        ledcAttachPin(g_channels[c].pin_b, ledc_b(c));
+        if (has_enable(c)) {
+            ledcAttachPin(g_channels[c].pin_en, ledc_a(c));  // IN pins stay plain GPIO
+        } else {
+            ledcSetup(ledc_b(c), pwm_hz, pwm_bits);
+            ledcAttachPin(g_channels[c].pin_a, ledc_a(c));
+            ledcAttachPin(g_channels[c].pin_b, ledc_b(c));
+        }
         write_bridge(c, 0);
     }
 }

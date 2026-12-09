@@ -65,3 +65,27 @@ def test_stop_is_immediate_and_inversion_applies(configure) -> None:
     assert settle_cmd is not None and settle_cmd.fl < 0 < settle_cmd.fr
     assert mixer.stop().is_stop()
     assert mixer.wire((1, 1, 1, 1), 150).fl == -150
+
+
+def test_measured_full_speed_and_turn_lever_set_the_pwm_scale(configure) -> None:
+    configure({"wheels": {"v_full": 1.0, "turn_k": 0.2, "deadzone": 75}})
+    half = settle(BodyTwist(vx=0.5, vy=0.0, omega=0.0))
+    assert half.fl == math.ceil(75 + 0.5 * (255 - 75))
+    turn = settle(BodyTwist(vx=0.0, vy=0.0, omega=2.5))
+    assert turn.fr == half.fr and turn.fl == -half.fl
+
+
+@pytest.mark.parametrize(
+    "twist",
+    [
+        BodyTwist(vx=0.2, vy=0.0, omega=0.0),
+        BodyTwist(vx=0.0, vy=-0.15, omega=0.0),
+        BodyTwist(vx=0.1, vy=0.05, omega=-1.5),
+    ],
+)
+def test_twist_of_inverts_the_settled_mix(configure, twist: BodyTwist) -> None:
+    configure({"wheels": {"fl": {"invert": True}, "rr": {"trim": 0.9}}})
+    back = get_wheel_mixer().twist_of(settle(twist))
+    assert back.vx == pytest.approx(twist.vx, abs=0.01)
+    assert back.vy == pytest.approx(twist.vy, abs=0.01)
+    assert back.omega == pytest.approx(twist.omega, abs=0.1)

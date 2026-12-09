@@ -91,11 +91,18 @@ def main(argv: list[str] | None = None) -> int:
                     rate_hz=config.loop.rate_hz,
                     stop_repeats=config.output.stop_repeats,
                     dry_run=args.dry_run,
+                    node_name=config.ros.node_name,
+                    robot_pose_topic=config.ros.robot_pose_topic,
                 )
             case "replay":
                 from defender.handler.replay import replay
 
-                replay(bag=args.bag, out=args.out, rate_hz=args.rate or config.loop.rate_hz)
+                replay(
+                    bag=args.bag,
+                    out=args.out,
+                    rate_hz=args.rate or config.loop.rate_hz,
+                    robot_pose_topic=config.ros.robot_pose_topic,
+                )
                 return EXIT_OK
             case "chassis-test":
                 from defender.handler.chassis import run_pattern

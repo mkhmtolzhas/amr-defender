@@ -21,19 +21,28 @@ namespace {
 enum class AgentState : uint8_t { WAITING, AVAILABLE, CONNECTED, DISCONNECTED };
 
 constexpr const char* SUFFIXES[WHEEL_COUNT] = {"fl", "fr", "rl", "rr"};
+/**
+ * Commands arriving within the last second already prove the session is alive, so the agent is
+ * pinged only in silence. A ping blocks this loop and a phone hotspot sometimes answers in more
+ * than 50 ms: pinging under traffic delayed commands, and a strict ping dropped a healthy session
+ * between test pulses (robot, 2026-12-08). The wheels never depend on this: the motor task stops
+ * them 250 ms after the last command.
+ */
 constexpr uint32_t WAITING_PING_EVERY_MS = 500;
 constexpr uint32_t CONNECTED_PING_EVERY_MS = 1000;
-constexpr int WAITING_PING_TIMEOUT_MS = 20;
-constexpr int CONNECTED_PING_TIMEOUT_MS = 50;
-constexpr uint8_t CONNECTED_PING_ATTEMPTS = 2;
+constexpr int WAITING_PING_TIMEOUT_MS = 50;
+constexpr int CONNECTED_PING_TIMEOUT_MS = 100;
+constexpr uint8_t CONNECTED_PING_ATTEMPTS = 3;
 
 AgentState g_state = AgentState::WAITING;
 uint32_t g_last_ping = 0;
+uint32_t g_last_rx = 0;
 char g_topics[WHEEL_COUNT][48];
 
 rcl_allocator_t g_allocator;
 rclc_support_t g_support;
 rcl_node_t g_node;
+const char* g_node_name = "defender_wheels";
 rcl_subscription_t g_subs[WHEEL_COUNT];
 std_msgs__msg__Int32 g_msgs[WHEEL_COUNT];
 rclc_executor_t g_executor;
@@ -49,6 +58,7 @@ void on_wheel(const void* msgin, void* context) {
     digitalWrite(LATENCY_PROBE_PIN, HIGH);
 #endif
     const uint32_t now = millis();
+    g_last_rx = now;
     shared::with_state([&](CommandState& state, MotorReport&) {
         set(state, wheel, msg->data, Source::ROS, now);
         ++state.ros_rx;
@@ -86,7 +96,7 @@ bool create_entities() {
         return false;
     }
     g_support_ready = true;
-    if (rclc_node_init_default(&g_node, "defender_wheels", "", &g_support) != RCL_RET_OK) {
+    if (rclc_node_init_default(&g_node, g_node_name, "", &g_support) != RCL_RET_OK) {
         return false;
     }
     const auto* type = ROSIDL_GET_MSG_TYPE_SUPPORT(std_msgs, msg, Int32);
@@ -115,7 +125,8 @@ void forget_ros_wheels() {
 
 }
 
-void ros_link_init(const char* topic_prefix) {
+void ros_link_init(const char* topic_prefix, const char* node_name) {
+    g_node_name = node_name;
     for (size_t i = 0; i < WHEEL_COUNT; ++i) {
         std::snprintf(g_topics[i], sizeof(g_topics[i]), "%s%s", topic_prefix, SUFFIXES[i]);
         std_msgs__msg__Int32__init(&g_msgs[i]);
@@ -142,7 +153,9 @@ void ros_link_step(uint32_t now) {
             }
             break;
         case AgentState::CONNECTED:
-            if (now - g_last_ping >= CONNECTED_PING_EVERY_MS) {
+            if (static_cast<int32_t>(now - g_last_rx) < static_cast<int32_t>(CONNECTED_PING_EVERY_MS)) {
+                g_last_ping = now;
+            } else if (now - g_last_ping >= CONNECTED_PING_EVERY_MS) {
                 g_last_ping = now;
                 if (rmw_uros_ping_agent(CONNECTED_PING_TIMEOUT_MS, CONNECTED_PING_ATTEMPTS) != RMW_RET_OK) {
                     g_state = AgentState::DISCONNECTED;

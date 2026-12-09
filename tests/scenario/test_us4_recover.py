@@ -3,10 +3,15 @@ import math
 import pytest
 from sim import Sim, field_point, goal_point, shadow_pose
 
+from defender.core.config import get_config
 from defender.entities.decision import Mode
 from defender.entities.geometry import Pose, wrap_angle
 from defender.services.arc import get_arc_model
 from defender.services.field_model import get_field_model
+
+# The tank stops short of the shadow point it cannot reach nose-on and closes the gap in transit
+# after `STALL_S`: ≈2.65 s here (research R18).
+RECOVER_S = {"holonomic": 2.5, "strafe": 2.5, "tank": 3.0}
 
 
 @pytest.mark.parametrize(("radial", "along"), [(0.12, 0.0), (-0.1, 0.0), (0.1, 0.12)])
@@ -19,7 +24,7 @@ def test_knocked_off_arc_returns_then_shadows(radial: float, along: float) -> No
         position=home.position + out * radial + out.rotated(1.5708) * along, theta=home.theta + 0.8
     )
     sim = Sim(robot=knocked, ball=ball)
-    sim.run(2.5)
+    sim.run(RECOVER_S[get_config().motion.drive])
     modes = sim.result.modes()
     assert Mode.RECOVER.value in modes
     assert modes[-1] == Mode.SHADOW.value

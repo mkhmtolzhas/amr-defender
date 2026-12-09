@@ -1,4 +1,7 @@
-"""`/defender/state` (JSON decision record) and `/defender/target` (Pose2D)."""
+"""`<prefix>/state` (JSON decision record) and `<prefix>/target` (Pose2D).
+
+The prefix is `ros.telemetry_prefix`, so two robots on one ROS graph publish apart.
+"""
 
 from typing import Any
 
@@ -12,12 +15,14 @@ from defender.gateways.telemetry import TelemetrySink, serialize
 
 
 class RosTelemetry(TelemetrySink):
-    def __init__(self, *, node: Any, publish_state: bool, publish_target: bool) -> None:
+    def __init__(
+        self, *, node: Any, publish_state: bool, publish_target: bool, prefix: str = "/defender"
+    ) -> None:
         self._node = node
         self._state = (
             node.create_publisher(
                 String,
-                "/defender/state",
+                f"{prefix}/state",
                 QoSProfile(depth=10, reliability=ReliabilityPolicy.RELIABLE),
             )
             if publish_state
@@ -26,7 +31,7 @@ class RosTelemetry(TelemetrySink):
         self._target = (
             node.create_publisher(
                 Pose2D,
-                "/defender/target",
+                f"{prefix}/target",
                 QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE),
             )
             if publish_target

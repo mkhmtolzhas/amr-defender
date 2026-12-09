@@ -9,6 +9,7 @@ from defender.entities.geometry import v2
 from defender.services.arc import get_arc_model
 
 
+@pytest.mark.usefixtures("holonomic")
 def test_radius_monotonic_and_bounded() -> None:
     c = get_config().arc
     arcs = get_arc_model()

@@ -43,7 +43,9 @@ void on_wifi_change(bool up) {
 /**
  * Order matters: the bridge inputs are pulled low and the motor task is running before Serial and
  * long before Wi-Fi, so the wheels are held and the LED blinks while the micro-ROS transport blocks
- * on connecting (research R3, R8, R10).
+ * on connecting (research R3, R8, R10). Modem sleep is switched off once the transport has started
+ * Wi-Fi: with it on, packets wait for the next beacon and arrive 100–300 ms late in bursts, which
+ * trips the 250 ms watchdog mid-command and fails the agent ping (seen on the robot, 2026-12-08).
  */
 void setup() {
     motors_init_pins(cfg::CHANNELS.channels, cfg::CHANNELS.size);
@@ -61,9 +63,10 @@ void setup() {
 #endif
     const IPAddress agent_ip(AGENT_IP);
     std::snprintf(g_agent, sizeof(g_agent), "%s:%u", agent_ip.toString().c_str(), static_cast<unsigned>(AGENT_PORT));
-    ros_link_init(cfg::TOPIC_PREFIX);
+    ros_link_init(cfg::TOPIC_PREFIX, cfg::ROS_NODE_NAME);
     set_microros_wifi_transports(const_cast<char*>(WIFI_SSID), const_cast<char*>(WIFI_PASSWORD), agent_ip,
                                  AGENT_PORT);
+    WiFi.setSleep(false);
 }
 
 void loop() {

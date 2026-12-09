@@ -1,9 +1,12 @@
+import pytest
 from sim import Sim, field_point, shadow_pose
 
 from defender.core.config import get_config
 from defender.entities.decision import ClearPhase, Mode
 from defender.entities.geometry import Pose, v2
 from defender.services.arc import get_arc_model
+
+pytestmark = pytest.mark.needs_forward
 
 FAR_HITTER = Pose(position=v2(0.6, 0.0), theta=3.14)
 
